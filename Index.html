@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ECX — Energy Choice by State</title>
+<style>
+  :root {
+    --bg: #111111; --card: #1c1c1c; --text: #f0ede8; --sub: #9a9792;
+    --border: rgba(255,255,255,0.08);
+    --open: #4ade80; --open-bg: rgba(74,222,128,0.15);
+    --reg: #f87171; --reg-bg: rgba(248,113,113,0.15);
+    --partial: #fbbf24; --partial-bg: rgba(251,191,36,0.15);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding: 2rem 1rem; }
+  .container { max-width: 980px; margin: 0 auto; }
+  .header { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem; }
+  .header-left h1 { font-size: 1.5rem; font-weight: 700; margin-bottom: .25rem; }
+  .header-left .subtitle { color: var(--sub); font-size: .875rem; }
+  .logo { font-size: .75rem; font-weight: 700; color: #facc15; letter-spacing: .1em; background: #1e3a5f; padding: .4rem .8rem; border-radius: 6px; }
+  .summary { display: flex; gap: .75rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+  .scard { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: .75rem 1.25rem; min-width: 120px; }
+  .scard-num { font-size: 1.75rem; font-weight: 700; line-height: 1; }
+  .scard-lbl { font-size: .75rem; color: var(--sub); margin-top: .2rem; }
+  .scard.open .scard-num { color: var(--open); }
+  .scard.partial .scard-num { color: var(--partial); }
+  .scard.reg .scard-num { color: var(--reg); }
+  .legend { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; font-size: .75rem; color: var(--sub); align-items: center; }
+  .legend-item { display: flex; align-items: center; gap: .35rem; }
+  .controls { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+  input[type=text] { flex: 1; min-width: 200px; padding: .5rem .75rem; border: 1px solid var(--border); border-radius: 8px; font-size: .875rem; background: #2a2a2a; color: var(--text); outline: none; }
+  input[type=text]:focus { border-color: #facc15; }
+  .filter-btn { padding: .5rem .9rem; border: 1px solid var(--border); border-radius: 8px; font-size: .8rem; cursor: pointer; background: #2a2a2a; color: var(--text); white-space: nowrap; transition: all .15s; }
+  .filter-btn:hover { border-color: #facc15; }
+  .filter-btn.active { background: #facc15; color: #111; border-color: #facc15; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+  th { background: #1e3a5f; color: #fff; font-size: .75rem; font-weight: 600; text-align: left; padding: .7rem 1rem; letter-spacing: .04em; text-transform: uppercase; }
+  td { padding: .65rem 1rem; font-size: .85rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #242424; }
+  .badge { display: inline-flex; align-items: center; padding: .2rem .55rem; border-radius: 99px; font-size: .72rem; font-weight: 600; white-space: nowrap; }
+  .badge.open { background: var(--open-bg); color: var(--open); }
+  .badge.regulated { background: var(--reg-bg); color: var(--reg); }
+  .badge.partial { background: var(--partial-bg); color: var(--partial); }
+  .note { font-size: .75rem; color: var(--sub); margin-top: .25rem; line-height: 1.4; }
+  .util-label { font-size: .68rem; text-transform: uppercase; letter-spacing: .05em; color: #555; margin-top: .3rem; }
+  .util-list { font-size: .72rem; color: #a0c4ff; margin-top: .15rem; line-height: 1.6; }
+  .state-name { font-weight: 600; }
+  .ab { color: var(--sub); font-size: .78rem; }
+  .ecx-tag { display: inline-block; font-size: .72rem; padding: .2rem .5rem; border-radius: 5px; font-weight: 700; }
+  .ecx-none    { background: #3a3a3a; color: #ffffff; }
+  .ecx-open    { background: #facc15; color: #111111; }
+  .ecx-gas     { background: #f97316; color: #ffffff; }
+  .ecx-limited { background: #3b82f6; color: #ffffff; }
+  .no-results { text-align: center; padding: 2.5rem; color: var(--sub); font-size: .9rem; }
+  .footer { margin-top: 2rem; text-align: center; font-size: .72rem; color: #444; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="header-left">
+      <h1>⚡ Energy Choice by State</h1>
+      <p class="subtitle">ECX market status — electricity &amp; natural gas deregulation tracker</p>
+    </div>
+    <div class="logo">ECX</div>
+  </div>
+  <div class="summary" id="summary"></div>
+  <div class="legend">
+    <span>ECX Category:</span>
+    <span class="legend-item"><span class="ecx-tag ecx-open">Full Choice</span> Both elec &amp; gas open</span>
+    <span class="legend-item"><span class="ecx-tag ecx-gas">Gas Choice Only</span> Gas open, elec regulated</span>
+    <span class="legend-item"><span class="ecx-tag ecx-limited">Limited Choice</span> Partial or restricted</span>
+    <span class="legend-item"><span class="ecx-tag ecx-none">No Choice</span> Fully regulated</span>
+  </div>
+  <div class="controls">
+    <input type="text" id="search" placeholder="Search state or utility…" oninput="render()">
+    <button class="filter-btn active" onclick="setFilter('all',this)">All States</button>
+    <button class="filter-btn" onclick="setFilter('elec-open',this)">⚡ Elec Open</button>
+    <button class="filter-btn" onclick="setFilter('gas-open',this)">🔥 Gas Open</button>
+    <button class="filter-btn" onclick="setFilter('both-open',this)">Both Open</button>
+    <button class="filter-btn" onclick="setFilter('fully-reg',this)">Fully Regulated</button>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:140px">State</th>
+        <th style="width:130px">ECX Category</th>
+        <th>⚡ Electricity</th>
+        <th>🔥 Natural Gas</th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+  <div class="footer">ECX Internal Reference · Last updated July 2026</div>
+</div>
+<script>
+const STATES = [
+  {name:"Alabama",       ab:"AL", ecx:"none",    elec:"regulated", gas:"regulated", enote:"", gnote:"", eutils:[], gutils:[]},
+  {name:"Alaska",        ab:"AK", ecx:"none",    elec:"regulated", gas:"regulated", enote:"", gnote:"", eutils:[], gutils:[]},
+  {name:"Arizona",       ab:"AZ", ecx:"none",    elec:"regulated", gas:"partial",   enote:"", gnote:"", eutils:[], gutils:["Southwest Gas"]},
+  {name:"Arkansas",      ab:"AR", ecx:"none",    elec:"regulated", gas:"regulated", enote:"", gnote:"", eutils:[], gutils:[]},
+  {name:"California",    ab:"CA", ecx:"limited", elec:"partial",   gas:"open",      enote:"C&I choice via lottery — customers must enter and win a lottery to access direct access. Residential direct access suspended after 2001 crisis.", gnote:"Gas choice available through SoCalGas, PG&E, SDG&E core aggregation programs.", eutils:["PG&E","Southern CA Edison (SCE)","SDGE"], gutils:["PG&E","SDGE","SoCalGas"]},
+  {name:"Colorado",      ab:"CO", ecx:"gas",     elec:"regulated", gas:"partial",   enote:"", gnote:"Can price if customer is already with a supplier.", eutils:[], gutils:["Atmos Energy","Xcel Energy"]},
+  {name:"Connecticut",   ab:"CT", ecx:"open",    elec:"open",      gas:"open",      enote:"Deregulated 1998. Requires LOA to switch suppliers.", gnote:"Deregulated. Requires LOA to switch suppliers.", eutils:["Eversource","United Illuminating (UI)","Orange & Rockland"], gutils:["Eversource","Connecticut Natural Gas (CNG)","Southern Connecticut Gas (SCG)"]},
+  {name:"Delaware",      ab:"DE", ecx:"open",    elec:"open",      gas:"regulated", enote:"Deregulated. Utilities: Delmarva Power, Delaware Electric Co-op.", gnote:"", eutils:["Delmarva Power"], gutils:[]},
+  {name:"Florida",       ab:"FL", ecx:"open",    elec:"regulated", gas:"open",      enote:"", gnote:"Fully open for gas.", eutils:[], gutils:["Florida Public Utilities","Teco"]},
+  {name:"Georgia",       ab:"GA", ecx:"gas",     elec:"regulated", gas:"open",      enote:"", gnote:"Only state with full residential gas choice but regulated electricity. Deregulated 1998. Atlanta Gas Light delivers; customers choose a certified gas marketer. AGL territory only — not statewide.", eutils:[], gutils:[]},
+  {name:"Hawaii",        ab:"HI", ecx:"none",    elec:"regulated", gas:"regulated", enote:"", gnote:"", eutils:[], gutils:[]},
+  {name:"Idaho",         ab:"ID", ecx:"none",    elec:"regulated", gas:"regulated", enote:"", gnote:"", eutils:[], gutils:[]},
+  {name:"Illinois",      ab:"IL", ecx:"open",    elec:"open",      gas:"open",      enote:"Deregulated 1997. Utilities: ComEd, Ameren Illinois.", gnote:"Deregulated 1993. Choice via Nicor Gas, North Shore Gas, Peoples Gas, Ameren.", eutils:["ComEd","Ameren","MidAmerican"], gutils:["Ameren","North Shore Gas","Nicor Gas","Peoples Gas","MidAmerican"]},
+  {name:"Indiana",       ab:"IN", ecx:"gas",     elec:"regulated", gas:"open",      enote:"", gnote:"Deregulated 1998 — residential & commercial choice. NIPSCO is dominant delivery utility with 821K+ customers.", eutils:[], gutils:["Citizens","Centerpoint","NIPSCO"]},
+  {name:"Iowa",          ab:"IA", ecx:"none",    elec:"regulated", gas:"regulated", enote:"", gnote:"", eutils:[], gutils:[]},
+  {name:"Kansas",        ab:"KS", ecx:"gas",     elec:"regulated", gas:"partial",   enote:"", gnote:"Kansas Gas Service is the only utility ECX can service.", eutils:[], gutils:["Kansas Gas Service"]},
+  {name:"Kentucky",      ab:"KY", ecx:"gas",     elec:"regulated", gas:"partial",   enote:"", gnote:"ECX has suppliers across Atmos, Delta, LG&E, Columbia Gas, and Duke territories. Min usage is 10,000 therms; some territories are industrial-only depending on supplier availability.", eutils:[], gutils:[]},
+  {name:"Louisiana",     ab:"LA", ecx:"none",    elec:"regulated", gas:"regulated", enote:"", gnote:"", eutils:[], gutils:[]},
+  {name:"Maine",         ab:"ME", ecx:"open",    elec:"open",      gas:"open",      enote:"Most open state to work with — closed both electric and gas deals.", gnote:"Most open state to work with — closed both electric and gas deals.", eutils:["Central Maine Power"], gutils:[]},
+  {name:"Maryland",      ab:"MD", ecx:"limited", elec:"partial",   gas:"partial",   enote:"Commercial only — cannot do Residential.", gnote:"Commercial only — cannot do Residential.", eutils:["BGE","Pepco","Delmarva","Potomac Edison"], gutils:["BGE","Columbia Gas MD","Washington Gas"]},
+  {name:"Massachusetts", ab:"MA", ecx:"open",    elec:"open",      gas:"open",      enote:"Deregulated 1998. Utilities: Eversource, National Grid, Unitil.", gnote:"Gas choice available.", eutils:["Eversource","National Grid","Unitil"], gutils:["Eversource","National Grid","Berkshire Gas"]},
+  {name:"Michigan",      ab:"MI", ecx:"open",    elec:"partial",   gas:"open",      enote:"Electric choice limited — cap on switching applies; C&I-focused.", gnote:"Gas choice available.", eutils:["Consumers Energy","DTE MI Electric"], gutils:["Consumers Energy","DTE","SEMCO Energy"]},
+  {name:"Minnesota",     ab:"MN", ecx:"none",    elec:"regulated", gas:"regulated", enote:"", gnote:"", eutils:[], gutils:["CenterPoint"]},
+  {name:"Mississippi",   ab:"MS", ecx:"gas",     elec:"regulated", gas:"partial",   enote:"", gnote:"Interconn Resources is the supplier.", eutils:[], gutils:[]},
+  {name:"Missouri",      ab:"MO", ecx:"gas",     elec:"regulated", gas:"partial",   enote:"", gnote:"Spire is the only utility ECX can service.", eutils:[], gutils:["Spire"]},
+  {name:"Montana",       ab:"MT", ecx:"none",    elec:"regulated", gas:"regulated", enote:"", gnote:"No go — ECX cannot service this state.", eutils:[], gutils:[]},
+  {name:"Nebraska",      ab:"NE", ecx:"gas",     elec:"regulated", gas:"open",      enote:"", gnote:"Can work with Black Hills Gas; one or two suppliers available.", eutils:[], gutils:["Black Hills Gas"]},
+  {name:"Nevada",        ab:"NV", ecx:"gas",     elec:"regulated", gas:"partial",   enote:"", gnote:"Incredibly high thresholds but gas transport pricing is available.", eutils:[], gutils:[]},
+  {name:"New Hampshire", ab:"NH", ecx:"open",    elec:"open",      gas:"partial",   enote:"Among first states to deregulate (1996). Fully implemented by 2003. Utilities: Eversource, Liberty, Unitil, NH Electric Co-op.", gnote:"Gas deregulated 1999 — C&I only. Residential gas choice not available.", eutils:["Eversource","Unitil"], gutils:["Unitil"]},
+  {name:"New Jersey",    ab:"NJ", ecx:"open",    elec:"open",      gas:"open",      enote:"Deregulated 1999.", gnote:"Gas choice available via JCP&L, PSE&G, SJG, Elizabethtown.", eutils:["Jersey Central Power & Light (JCP&L)","PSE&G","Atlantic City Electric","Rockland Electric Company"], gutils:["PSE&G","South Jersey Gas","Elizabethtown Gas","New Jersey Natural Gas"]},
+  {name:"New Mexico",    ab:"NM", ecx:"gas",     elec:"regulated", gas:"open",      enote:"", gnote:"Gas choice available.", eutils:[], gutils:[]},
+  {name:"New York",      ab:"NY", ecx:"open",    elec:"open",      gas:"open",      enote:"Deregulated 1996. Utilities: ConEd, National Grid, NYSEG, Central Hudson, O&R, RG&E.", gnote:"Gas choice available via same utilities.", eutils:["Con Edison","National Grid","NYSEG","Central Hudson","Orange & Rockland","Rochester Gas & Electric (RG&E)","PSEG Long Island"], gutils:["Con Edison","National Grid","NYSEG","Rochester Gas & Electric (RG&E)","Orange & Rockland","National Fuel","Central Hudson","Liberty"]},
+  {name:"North Carolina",ab:"NC", ecx:"none",    elec:"regulated", gas:"regulated", enote:"", gnote:"", eutils:[], gutils:[]},
+  {name:"North Dakota",  ab:"ND", ecx:"none",    elec:"regulated", gas:"regulated", enote:"", gnote:"", eutils:[], gutils:[]},
+  {name:"Ohio",          ab:"OH", ecx:"open",    elec:"open",      gas:"open",      enote:"Deregulated 1999. Required 5% rate reduction & freeze until 2005. Utilities: AEP, FirstEnergy, Duke, Dayton Power & Light.", gnote:"Gas choice available.", eutils:["AES Ohio","Ohio Edison","Columbus Southern Power (AEP CS)","Ohio Power Company (AEP OP)","Duke Energy","The Illuminating Company","Toledo Edison","Centerpoint"], gutils:["Columbia Gas OH","Centerpoint OH","Duke Energy","Enbridge","Dominion Energy","Vectren"]},
+  {name:"Oklahoma",      ab:"OK", ecx:"none",    elec:"regulated", gas:"regulated", enote:"", gnote:"", eutils:[], gutils:[]},
+  {name:"Oregon",        ab:"OR", ecx:"open",    elec:"open",      gas:"open",      enote:"Open market — we try to avoid it.", gnote:"Open market — we try to avoid it.", eutils:["PGE"], gutils:["NW Natural"]},
+  {name:"Pennsylvania",  ab:"PA", ecx:"open",    elec:"open",      gas:"open",      enote:"Deregulated 1996. Utilities: PECO, PPL, Met-Ed, Penelec, Duquesne Light, Penn Power, West Penn Power.", gnote:"Gas choice available via Columbia Gas, Peoples, National Fuel, UGI, Philadelphia Gas Works.", eutils:["PECO","Pennsylvania Power & Light (PPL)","Met-ED","Penelec","Duquesne Light Company","Penn Power","West Penn Power","UGI"], gutils:["PECO","Columbia Gas of Pennsylvania","UGI","Peoples Gas","National Fuel","Peoples Natural Gas","Philadelphia Gas Works (PGW)"]},
+  {name:"Rhode Island",  ab:"RI", ecx:"open",    elec:"open",      gas:"partial",   enote:"Deregulated via Utility Restructuring Act. Utility: National Grid.", gnote:"Gas choice C&I only; residential restricted.", eutils:["Rhode Island Energy (National Grid)"], gutils:["National Grid RI"]},
+  {name:"South Carolina",ab:"SC", ecx:"none",    elec:"regulated", gas:"regulated", enote:"", gnote:"", eutils:[], gutils:[]},
+  {name:"South Dakota",  ab:"SD", ecx:"none",    elec:"regulated", gas:"regulated", enote:"", gnote:"", eutils:[], gutils:[]},
+  {name:"Tennessee",     ab:"TN", ecx:"none",    elec:"regulated", gas:"regulated", enote:"", gnote:"", eutils:[], gutils:[]},
+  {name:"Texas",         ab:"TX", ecx:"open",    elec:"open",      gas:"partial",   enote:"Largest deregulated market in US. Deregulated 2002 in ERCOT territory. 100+ active REPs. Utilities: Oncor, CenterPoint, AEP Texas, TNMP.", gnote:"Partial gas choice in some utility territories.", eutils:["Centerpoint"], gutils:["Atmos"]},
+  {name:"Utah",          ab:"UT", ecx:"gas",     elec:"regulated", gas:"partial",   enote:"", gnote:"Incredibly high thresholds but gas transport pricing is available.", eutils:[], gutils:[]},
+  {name:"Vermont",       ab:"VT", ecx:"none",    elec:"regulated", gas:"regulated", enote:"", gnote:"", eutils:[], gutils:[]},
+  {name:"Virginia",      ab:"VA", ecx:"limited", elec:"partial",   gas:"open",      enote:"Choice for accounts >5MW annual use or 100% renewable. Dominion Energy dominates.", gnote:"Residential gas choice available.", eutils:["Dominion"], gutils:["Washington Gas","Columbia Gas of Virginia","Virginia Natural Gas"]},
+  {name:"Washington",    ab:"WA", ecx:"none",    elec:"regulated", gas:"regulated", enote:"", gnote:"", eutils:[], gutils:[]},
+  {name:"Washington DC", ab:"DC", ecx:"open",    elec:"open",      gas:"open",      enote:"Fully deregulated — most open market in the US.", gnote:"Gas choice available.", eutils:["Pepco"], gutils:["Washington Gas"]},
+  {name:"West Virginia", ab:"WV", ecx:"gas",     elec:"regulated", gas:"open",      enote:"", gnote:"Gas choice available via Peoples Gas WV, Dominion, Mountaineer Gas.", eutils:[], gutils:[]},
+  {name:"Wisconsin",     ab:"WI", ecx:"gas",     elec:"regulated", gas:"open",      enote:"", gnote:"", eutils:[], gutils:["MGE","WPS","We Energies"]},
+  {name:"Wyoming",       ab:"WY", ecx:"gas",     elec:"regulated", gas:"open",      enote:"", gnote:"Can work with Black Hills Gas; one or two suppliers available.", eutils:[], gutils:["Black Hills Gas"]},
+];
+
+const ECX_LABELS = { open:"Full Choice", gas:"Gas Choice Only", limited:"Limited Choice", none:"No Choice" };
+let filterMode = 'all';
+
+function setFilter(mode, btn) {
+  filterMode = mode;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  render();
+}
+
+function badge(status) {
+  const labels = { open:'Open', regulated:'Regulated', partial:'Partial' };
+  return `<span class="badge ${status}">${labels[status] || status}</span>`;
+}
+
+function ecxBadge(ecx) {
+  return `<span class="ecx-tag ecx-${ecx}">${ECX_LABELS[ecx] || ecx}</span>`;
+}
+
+function utilBlock(utils) {
+  if (!utils || !utils.length) return '';
+  return `<div class="util-label">ECX Utilities</div><div class="util-list">${utils.join(' · ')}</div>`;
+}
+
+function render() {
+  const q = document.getElementById('search').value.toLowerCase();
+  let data = STATES.filter(s =>
+    s.name.toLowerCase().includes(q) ||
+    s.ab.toLowerCase().includes(q) ||
+    (s.eutils||[]).some(u => u.toLowerCase().includes(q)) ||
+    (s.gutils||[]).some(u => u.toLowerCase().includes(q))
+  );
+  if (filterMode === 'elec-open')  data = data.filter(s => s.elec === 'open');
+  if (filterMode === 'gas-open')   data = data.filter(s => s.gas === 'open');
+  if (filterMode === 'both-open')  data = data.filter(s => s.elec === 'open' && s.gas === 'open');
+  if (filterMode === 'fully-reg')  data = data.filter(s => s.elec === 'regulated' && s.gas === 'regulated');
+
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = data.length ? data.map(s => `
+    <tr>
+      <td><div class="state-name">${s.name}</div><div class="ab">${s.ab}</div></td>
+      <td>${ecxBadge(s.ecx)}</td>
+      <td>${badge(s.elec)}${s.enote ? `<div class="note">${s.enote}</div>` : ''}${utilBlock(s.eutils)}</td>
+      <td>${badge(s.gas)}${s.gnote ? `<div class="note">${s.gnote}</div>` : ''}${utilBlock(s.gutils)}</td>
+    </tr>`).join('') : `<tr><td colspan="4" class="no-results">No states match your filter.</td></tr>`;
+
+  const all = STATES;
+  const bothOpen = all.filter(s => s.elec==='open' && s.gas==='open').length;
+  const partial  = all.filter(s => s.elec==='partial' || s.gas==='partial').length;
+  const fullyReg = all.filter(s => s.elec==='regulated' && s.gas==='regulated').length;
+  const gasOnly  = all.filter(s => s.ecx==='gas').length;
+  document.getElementById('summary').innerHTML = `
+    <div class="scard open"><div class="scard-num">${bothOpen}</div><div class="scard-lbl">Both open</div></div>
+    <div class="scard partial"><div class="scard-num">${partial}</div><div class="scard-lbl">Partial / Limited</div></div>
+    <div class="scard"><div class="scard-num">${gasOnly}</div><div class="scard-lbl">Gas choice only</div></div>
+    <div class="scard reg"><div class="scard-num">${fullyReg}</div><div class="scard-lbl">Fully regulated</div></div>
+    <div class="scard"><div class="scard-num">${all.length}</div><div class="scard-lbl">Total states</div></div>`;
+}
+render();
+</script>
+</body>
+</html>
